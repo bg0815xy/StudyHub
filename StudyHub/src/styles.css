@@ -25,3 +25,63 @@
 .access-loading{display:flex;justify-content:center;align-items:center;gap:9px;color:var(--muted);font-size:11px;margin-top:20px}
 .spinner{width:15px;height:15px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:studyhub-spin .8s linear infinite}
 @keyframes studyhub-spin{to{transform:rotate(360deg)}}
+
+
+/* StudyHub language selector and new study tools */
+.language-select {
+  min-width: 126px;
+  padding: 9px 10px;
+  border: 1px solid var(--border, rgba(255,255,255,.12));
+  border-radius: 10px;
+  background: var(--surface, #171a24);
+  color: inherit;
+  font: inherit;
+}
+.library-toolbar { padding: 20px; margin-bottom: 20px; }
+.library-toolbar-row { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
+.library-toolbar-row label, .timetable-form label { display: flex; flex-direction: column; gap: 7px; font-size: 13px; font-weight: 600; }
+.library-toolbar-row input, .library-toolbar-row select, .timetable-form input, .timetable-form select, .timetable-form textarea {
+  width: 100%; min-width: 0; padding: 11px 12px; border: 1px solid var(--border,rgba(255,255,255,.12));
+  border-radius: 10px; background: var(--surface, #171a24); color: inherit; font: inherit;
+}
+.inline-input { display:flex; gap:8px; }
+.inline-input .secondary-btn { white-space:nowrap; }
+.subject-folder-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:9px; margin-top:18px; }
+.subject-folder { display:flex; align-items:center; gap:8px; min-width:0; padding:12px; border:1px solid var(--border,rgba(255,255,255,.12)); border-radius:12px; background:transparent; color:inherit; text-align:left; cursor:pointer; }
+.subject-folder span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; font-size:13px; }
+.subject-folder b { font-size:12px; opacity:.7; }
+.subject-folder.active { border-color:var(--accent,#8b7cff); background:rgba(139,124,255,.12); }
+.library-status { margin:12px 0 0; color:var(--accent,#9c91ff); font-size:13px; }
+.timetable-panel { padding:16px; overflow-x:auto; }
+.timetable-grid { display:grid; grid-template-columns:70px repeat(5,minmax(115px,1fr)); gap:7px; min-width:690px; }
+.timetable-corner,.timetable-day,.timetable-period { display:flex; align-items:center; justify-content:center; padding:12px 6px; border-radius:9px; background:rgba(128,128,150,.10); font-size:12px; font-weight:700; }
+.timetable-day { min-height:46px; }
+.timetable-period { color:var(--muted,#999); }
+.timetable-cell { min-height:88px; padding:9px; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:5px; border:1px dashed var(--border,rgba(255,255,255,.16)); border-radius:10px; background:transparent; color:inherit; text-align:left; cursor:pointer; }
+.timetable-cell:hover { border-color:var(--accent,#8b7cff); background:rgba(139,124,255,.07); }
+.timetable-cell.has-lesson { border-style:solid; background:rgba(139,124,255,.08); }
+.timetable-cell b { font-size:13px; overflow-wrap:anywhere; }
+.timetable-cell small { display:flex; align-items:center; gap:4px; color:var(--muted,#999); font-size:11px; }
+.lesson-kind { font-size:10px; padding:3px 6px; border-radius:5px; background:rgba(128,128,150,.14); }
+.lesson-kind.special { background:rgba(245,174,75,.16); color:#e7ad55; }
+.timetable-hint { color:var(--muted,#999); font-size:12px; margin:14px 2px 2px; }
+.timetable-editor { padding:20px; margin-top:18px; }
+.timetable-form { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; }
+.timetable-form .wide-field { grid-column:1/-1; }
+.lesson-files { margin:18px 0; display:flex; flex-direction:column; gap:8px; }
+.lesson-files > b { margin-bottom:4px; }
+.lesson-file-option { display:flex; align-items:center; gap:10px; padding:9px 10px; border:1px solid var(--border,rgba(255,255,255,.12)); border-radius:9px; font-size:13px; }
+.lesson-file-option span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.lesson-file-option small { opacity:.65; }
+.lesson-file-option input { accent-color:var(--accent,#8b7cff); }
+.text-link { border:0; background:none; color:var(--accent,#9c91ff); cursor:pointer; }
+@media (max-width: 850px) {
+  .library-toolbar-row { grid-template-columns:1fr; }
+  .timetable-form { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .top-actions .language-select { min-width:90px; max-width:110px; }
+}
+@media (max-width: 520px) {
+  .timetable-form { grid-template-columns:1fr; }
+  .timetable-form .wide-field { grid-column:auto; }
+  .lesson-file-option { flex-wrap:wrap; }
+}

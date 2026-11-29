@@ -6,15 +6,29 @@ export type StudyData = {
   events: SchoolEvent[]
   notes: Note[]
   sessions: StudySession[]
+  lessons: TimetableLesson[]
 }
 export type Word = { id: string; term: string; meaning: string; subject: string; box: number; due: string; createdAt: string }
 export type Task = { id: string; title: string; subject: string; due: string; priority: string; done: boolean }
 export type SchoolEvent = { id: string; title: string; date: string; time: string; kind: string }
 export type Note = { id: string; title: string; body: string; subject: string; updatedAt: string }
 export type StudySession = { id: string; date: string; minutes: number }
+export type TimetableLesson = {
+  id: string
+  day: number
+  period: number
+  subject: string
+  start: string
+  end: string
+  room: string
+  teacher: string
+  notes: string
+  kind: 'Lesson' | 'Test' | 'Class test' | 'Exam' | 'Other'
+  fileIds: string[]
+}
 
 const KEY_PREFIX = 'studyhub-data-v1:'
-export const emptyData: StudyData = { words: [], tasks: [], events: [], notes: [], sessions: [] }
+export const emptyData: StudyData = { words: [], tasks: [], events: [], notes: [], sessions: [], lessons: [] }
 
 export function loadLocal(userId: string): StudyData {
   try {

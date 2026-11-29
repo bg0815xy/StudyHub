@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { createContext, Fragment, useContext, useEffect, useMemo, useState } from 'react'
 import {
   listFiles,
   uploadFile,
@@ -16,20 +16,22 @@ import {
 } from 'lucide-react'
 import { format, addDays, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, isSameMonth } from 'date-fns'
 import { supabase, cloudEnabled } from './lib/supabase'
-import { emptyData, loadLocal, saveLocal, pushCloud, pullCloud, type StudyData, type Word, type Task, type SchoolEvent, type Note } from './lib/storage'
+import { emptyData, loadLocal, saveLocal, pushCloud, pullCloud, type StudyData, type Word, type Task, type SchoolEvent, type Note, type TimetableLesson } from './lib/storage'
 
-type Page = 'Overview' | 'Vocabulary' | 'Calendar' | 'Homework' | 'Notes' | 'Study timer' | 'Files' | 'AI assistant' | 'Statistics'
+type Page = 'Overview' | 'Vocabulary' | 'Calendar' | 'Homework' | 'Notes' | 'Timetable' | 'Study timer' | 'Files' | 'AI assistant' | 'Statistics'
 const nav: { name: Page; icon: typeof LayoutDashboard; group: string }[] = [
   { name: 'Overview', icon: LayoutDashboard, group: 'Workspace' },
   { name: 'Vocabulary', icon: Languages, group: 'Workspace' },
   { name: 'Calendar', icon: CalendarDays, group: 'Workspace' },
   { name: 'Homework', icon: ClipboardList, group: 'Workspace' },
   { name: 'Notes', icon: StickyNote, group: 'Workspace' },
+  { name: 'Timetable', icon: CalendarDays, group: 'Workspace' },
   { name: 'Study timer', icon: Clock3, group: 'Tools' },
   { name: 'Files', icon: FileText, group: 'Tools' },
   { name: 'AI assistant', icon: Sparkles, group: 'Tools' },
   { name: 'Statistics', icon: BarChart3, group: 'Tools' },
 ]
+const LanguageContext = createContext<'en' | 'de'>('en')
 const uid = () => crypto.randomUUID()
 const today = () => format(new Date(), 'yyyy-MM-dd')
 
@@ -44,6 +46,14 @@ export default function App() {
   const [user, setUser] = useState<any>(null)
   const [cloudStatus, setCloudStatus] = useState(cloudEnabled ? 'Cloud not connected' : 'Local mode')
   const [search, setSearch] = useState('')
+  const [language, setLanguage] = useState<'en' | 'de'>(() => {
+    try { return localStorage.getItem('studyhub-language') === 'de' ? 'de' : 'en' } catch { return 'en' }
+  })
+  const setAppLanguage = (value: 'en' | 'de') => {
+    setLanguage(value)
+    try { localStorage.setItem('studyhub-language', value) } catch { /* storage may be unavailable */ }
+  }
+  const tr = (en: string, de: string) => language === 'de' ? de : en
 
   useEffect(() => {
     if (!supabase) { setAuthReady(true); return }
@@ -114,16 +124,16 @@ export default function App() {
   if (!user) return <LoginScreen />
   if (!dataReady || dataOwnerId !== user.id) return <AccessScreen title="Loading your workspace" description="Your private school data is being loaded securely." loading />
 
-  return <div className={dark ? 'app dark' : 'app light'}>
+  return <LanguageContext.Provider value={language}><div className={dark ? 'app dark' : 'app light'}>
     <aside className={`sidebar ${sidebarOpen ? 'mobile-open' : ''}`}>
       <div className="brand"><div className="brand-mark"><BookOpen size={21}/></div><div><b>StudyHub</b><small>YOUR LEARNING SPACE</small></div><button className="icon-btn mobile-close" onClick={() => setSidebarOpen(false)}><X/></button></div>
       <div className="profile-card"><div className="avatar">S</div><div><b>{user?.email?.split('@')[0] || 'Student workspace'}</b><small>{user ? 'Cloud account' : 'Personal workspace'}</small></div><span className="online-dot"/></div>
-      {['Workspace', 'Tools'].map(group => <div className="nav-group" key={group}><div className="nav-label">{group}</div>{nav.filter(n => n.group === group).map(item => <button key={item.name} className={`nav-item ${page === item.name ? 'active' : ''}`} onClick={() => { setPage(item.name); setSidebarOpen(false) }}><item.icon size={18}/><span>{item.name}</span>{item.name === 'Homework' && data.tasks.some(t => !t.done) && <em>{data.tasks.filter(t => !t.done).length}</em>}</button>)}</div>)}
-      <div className="sidebar-bottom"><div className="cloud-state"><span className={`cloud-dot ${user ? 'good' : ''}`}/><span>{cloudStatus}</span></div><button className="nav-item" onClick={() => setDark(!dark)}>{dark ? <Sun size={18}/> : <Moon size={18}/>}<span>{dark ? 'Light appearance' : 'Dark appearance'}</span></button><button className="nav-item" onClick={sync}><Cloud size={18}/><span>Sync now</span></button>{cloudEnabled && <button className="nav-item" onClick={signOut}><LogOut size={18}/><span>Sign out</span></button>}<div className="version">STUDYHUB · VERSION 0.1.0</div></div>
+      {['Workspace', 'Tools'].map(group => <div className="nav-group" key={group}><div className="nav-label">{tr(group, group === 'Workspace' ? 'Arbeitsbereich' : 'Werkzeuge')}</div>{nav.filter(n => n.group === group).map(item => <button key={item.name} className={`nav-item ${page === item.name ? 'active' : ''}`} onClick={() => { setPage(item.name); setSidebarOpen(false) }}><item.icon size={18}/><span>{language === 'de' ? ({Overview:'Übersicht',Vocabulary:'Vokabeln',Calendar:'Kalender',Homework:'Hausaufgaben',Notes:'Notizen',Timetable:'Stundenplan','Study timer':'Lerntimer',Files:'Dateien','AI assistant':'KI-Assistent',Statistics:'Statistiken'} as Record<string,string>)[item.name] : item.name}</span>{item.name === 'Homework' && data.tasks.some(t => !t.done) && <em>{data.tasks.filter(t => !t.done).length}</em>}</button>)}</div>)}
+      <div className="sidebar-bottom"><div className="cloud-state"><span className={`cloud-dot ${user ? 'good' : ''}`}/><span>{cloudStatus}</span></div><button className="nav-item" onClick={() => setDark(!dark)}>{dark ? <Sun size={18}/> : <Moon size={18}/>}<span>{dark ? tr('Light appearance','Helles Design') : tr('Dark appearance','Dunkles Design')}</span></button><button className="nav-item" onClick={sync}><Cloud size={18}/><span>{tr('Sync now','Jetzt synchronisieren')}</span></button>{cloudEnabled && <button className="nav-item" onClick={signOut}><LogOut size={18}/><span>{tr('Sign out','Abmelden')}</span></button>}<div className="version">STUDYHUB · VERSION 0.1.0</div></div>
     </aside>
     {sidebarOpen && <div className="scrim" onClick={() => setSidebarOpen(false)}/>}
     <main className="main">
-      <header className="topbar"><button className="icon-btn menu-btn" onClick={() => setSidebarOpen(true)}><Menu/></button><div className="breadcrumbs">Workspace <ChevronRight size={14}/> <b>{page}</b></div><div className="top-actions"><div className="searchbox"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search StudyHub…"/></div><span className="today-chip">{format(new Date(), 'EEE, MMM d')}</span><button className="avatar small-avatar" title="Account" onClick={() => setPage('Overview')}>{user?.email?.[0]?.toUpperCase() || 'S'}</button></div></header>
+      <header className="topbar"><button className="icon-btn menu-btn" onClick={() => setSidebarOpen(true)}><Menu/></button><div className="breadcrumbs">{tr('Workspace','Arbeitsbereich')} <ChevronRight size={14}/> <b>{language === 'de' ? ({Overview:'Übersicht',Vocabulary:'Vokabeln',Calendar:'Kalender',Homework:'Hausaufgaben',Notes:'Notizen',Timetable:'Stundenplan','Study timer':'Lerntimer',Files:'Dateien','AI assistant':'KI-Assistent',Statistics:'Statistiken'} as Record<string,string>)[page] : page}</b></div><div className="top-actions"><select aria-label="Language" className="language-select" value={language} onChange={e => setAppLanguage(e.target.value as 'en' | 'de')}><option value="en">🇬🇧 English</option><option value="de">🇩🇪 Deutsch</option></select><div className="searchbox"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder={tr('Search StudyHub…','StudyHub durchsuchen…')}/></div><span className="today-chip">{format(new Date(), 'EEE, MMM d')}</span><button className="avatar small-avatar" title="Account" onClick={() => setPage('Overview')}>{user?.email?.[0]?.toUpperCase() || 'S'}</button></div></header>
       <div className="content">
         {page === 'Overview' && <Dashboard data={data} setPage={setPage}/>}
         {page === 'Vocabulary' && <Vocabulary data={data} update={update}/>}
@@ -131,13 +141,14 @@ export default function App() {
         {page === 'Homework' && <Homework data={data} update={update}/>}
         {page === 'Notes' && <Notes data={data} update={update}/>}
         {page === 'Study timer' && <Timer onComplete={minutes => update({ sessions: [...data.sessions, { id: uid(), date: today(), minutes }] })}/>}
-        {page === 'Files' && <FilesPage userId={user.id}/>}
+        {page === 'Files' && <FilesPage userId={user.id} language={language}/>} 
+        {page === 'Timetable' && <TimetablePage userId={user.id} lessons={data.lessons || []} onLessonsChange={lessons => update({ lessons })} language={language}/>}
         {page === 'AI assistant' && <Assistant/>}
         {page === 'Statistics' && <Statistics data={data}/>}
         <footer>Made for focused learning <span>·</span> StudyHub</footer>
       </div>
     </main>
-  </div>
+  </div></LanguageContext.Provider>
 }
 
 
@@ -152,7 +163,35 @@ function LoginScreen() {
 }
 
 function PageHeading({ eyebrow, title, subtitle, action }: { eyebrow: string; title: string; subtitle: string; action?: React.ReactNode }) {
-  return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{subtitle}</p></div>{action}</div>
+  const language = useContext(LanguageContext)
+  const translations: Record<string, string> = {
+    'SATURDAY · YOUR PERSONAL WORKSPACE':'SAMSTAG · DEIN PERSÖNLICHER ARBEITSBEREICH',
+    'Good to see you.':'Schön, dass du da bist.',
+    "A little progress every day adds up. Here's your learning overview.":'Jeder kleine Fortschritt zählt. Hier ist deine Lernübersicht.',
+    'BUILD YOUR KNOWLEDGE':'BAUE DEIN WISSEN AUF',
+    'Vocabulary trainer':'Vokabeltrainer',
+    'Collect words, practice active recall, and make them stick.':'Sammle Wörter und übe sie regelmäßig, damit sie im Gedächtnis bleiben.',
+    'PLAN AHEAD':'VORAUSSCHAUEND PLANEN',
+    'Calendar':'Kalender',
+    'Keep lessons, exams, deadlines and plans in one place.':'Behalte Unterricht, Prüfungen, Abgaben und Termine im Blick.',
+    'STAY ON TRACK':'BEHALTE DEN ÜBERBLICK',
+    'Homework':'Hausaufgaben',
+    'Break schoolwork into manageable next steps.':'Teile deine Schulaufgaben in überschaubare Schritte auf.',
+    'COLLECT YOUR THOUGHTS':'SAMMLE DEINE GEDANKEN',
+    'Notes':'Notizen',
+    'A simple place for class notes, ideas and explanations.':'Ein Ort für Mitschriften, Ideen und Erklärungen.',
+    'FOCUS ON ONE THING':'KONZENTRIERE DICH',
+    'Study timer':'Lerntimer',
+    'Give one task your full attention. Take breaks, then repeat.':'Konzentriere dich auf eine Aufgabe. Mache Pausen und wiederhole den Ablauf.',
+    'LEARN WITH A LITTLE HELP':'LERNEN MIT UNTERSTÜTZUNG',
+    'AI study assistant':'KI-Lernassistent',
+    'Ask questions, get explanations and plan your learning.':'Stelle Fragen, lass dir Themen erklären und plane dein Lernen.',
+    'SEE YOUR MOMENTUM':'SIEH DEINE FORTSCHRITTE',
+    'Your statistics':'Deine Statistiken',
+    "Progress isn't always loud. Here's what you've been building.":'Fortschritt ist nicht immer sofort sichtbar. Hier siehst du, was du erreicht hast.'
+  }
+  const tr = (value: string) => language === 'de' ? (translations[value] || value) : value
+  return <div className="page-heading"><div><div className="eyebrow">{tr(eyebrow)}</div><h1>{tr(title)}</h1><p>{tr(subtitle)}</p></div>{action}</div>
 }
 function Dashboard({ data, setPage }: { data: StudyData; setPage: (p: Page) => void }) {
   const pending = data.tasks.filter(t => !t.done)
@@ -215,184 +254,159 @@ function Timer({onComplete}:{onComplete:(m:number)=>void}) {
 }
 
 
-function FilesPage({ userId }: { userId: string }) {
+function FilesPage({ userId, language }: { userId: string; language: 'en' | 'de' }) {
+  const de = language === 'de'
+  const subjects = de
+    ? ['Mathematik', 'Englisch', 'Deutsch', 'Biologie', 'Chemie', 'Physik', 'Geschichte', 'Geografie', 'Informatik', 'Kunst', 'Musik', 'Sport', 'Allgemein']
+    : ['Mathematics', 'English', 'German', 'Biology', 'Chemistry', 'Physics', 'History', 'Geography', 'Computer Science', 'Art', 'Music', 'Sports', 'General']
   const [files, setFiles] = useState<LibraryFile[]>([])
   const [search, setSearch] = useState('')
   const [folder, setFolder] = useState('All')
-  const [newFolder, setNewFolder] = useState('General')
+  const [uploadFolder, setUploadFolder] = useState(de ? 'Allgemein' : 'General')
+  const [customFolder, setCustomFolder] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [loading, setLoading] = useState(true)
 
   const refresh = async () => {
-    try {
-      setFiles(await listFiles())
-    } catch (e: any) {
-      setMessage(e.message || 'Could not load files.')
-    }
+    try { setFiles(await listFiles()); setMessage('') }
+    catch (e: any) { setMessage(e.message || (de ? 'Dateien konnten nicht geladen werden.' : 'Could not load files.')) }
+    finally { setLoading(false) }
   }
-
-  useEffect(() => {
-    refresh()
-  }, [userId])
-
-  const folders = ['All', ...new Set(files.map(f => f.folder))]
-
+  useEffect(() => { void refresh() }, [userId])
+  const folders = [...new Set([...subjects, ...files.map(f => f.folder)])]
   const filtered = files.filter(f =>
     (folder === 'All' || f.folder === folder) &&
-    f.name.toLowerCase().includes(search.toLowerCase())
+    `${f.name} ${f.folder} ${(f.tags || []).join(' ')}`.toLowerCase().includes(search.toLowerCase())
   )
-
   const add = async (list: FileList | null) => {
     if (!list?.length) return
-
-    setBusy(true)
-    setMessage('Uploading files...')
-
+    setBusy(true); setMessage(de ? 'Dateien werden hochgeladen…' : 'Uploading files…')
     try {
-      for (const file of Array.from(list)) {
-        await uploadFile(userId, file, newFolder)
-      }
-
+      for (const file of Array.from(list)) await uploadFile(userId, file, uploadFolder)
       await refresh()
-      setMessage('Files uploaded successfully.')
-    } catch (e: any) {
-      setMessage(e.message || 'Upload failed.')
-    } finally {
-      setBusy(false)
-    }
+      setMessage(de ? 'Dateien erfolgreich hochgeladen.' : 'Files uploaded successfully.')
+    } catch (e: any) { setMessage(e.message || (de ? 'Upload fehlgeschlagen.' : 'Upload failed.')) }
+    finally { setBusy(false) }
   }
-
   const open = async (file: LibraryFile) => {
     try {
       const url = await getFileUrl(file.storage_path)
-      window.open(url, '_blank', 'noopener,noreferrer')
-    } catch (e: any) {
-      setMessage(e.message || 'Could not open file.')
-    }
+      const link = document.createElement('a'); link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.click()
+    } catch (e: any) { setMessage(e.message || (de ? 'Datei konnte nicht geöffnet werden.' : 'Could not open file.')) }
   }
-
   const rename = async (file: LibraryFile) => {
-    const name = window.prompt('New file name:', file.name)
+    const name = window.prompt(de ? 'Neuer Dateiname:' : 'New file name:', file.name)
     if (!name?.trim()) return
-
-    const newFolder = window.prompt('Folder:', file.folder)
-    if (newFolder === null) return
-
-    try {
-      await renameFile(file.id, name.trim(), newFolder.trim() || 'General')
-      await refresh()
-      setMessage('File updated.')
-    } catch (e: any) {
-      setMessage(e.message || 'Could not rename file.')
-    }
+    const nextFolder = window.prompt(de ? 'Fachordner:' : 'Subject folder:', file.folder)
+    if (nextFolder === null) return
+    try { await renameFile(file.id, name.trim(), nextFolder.trim() || (de ? 'Allgemein' : 'General')); await refresh() }
+    catch (e: any) { setMessage(e.message || (de ? 'Datei konnte nicht geändert werden.' : 'Could not update file.')) }
   }
-
   const remove = async (file: LibraryFile) => {
-    if (!window.confirm(`Delete "${file.name}"?`)) return
-
-    try {
-      await deleteFile(file)
-      await refresh()
-      setMessage('File deleted.')
-    } catch (e: any) {
-      setMessage(e.message || 'Could not delete file.')
-    }
+    if (!window.confirm(de ? `„${file.name}“ wirklich löschen?` : `Delete "${file.name}"?`)) return
+    try { await deleteFile(file); await refresh() }
+    catch (e: any) { setMessage(e.message || (de ? 'Löschen fehlgeschlagen.' : 'Delete failed.')) }
   }
-
-  const formatSize = (bytes: number) =>
-    bytes < 1024 * 1024
-      ? `${(bytes / 1024).toFixed(0)} KB`
-      : `${(bytes / 1024 / 1024).toFixed(2)} MB`
-
+  const size = (n: number) => n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(2)} MB`
   return <>
-    <PageHeading
-      eyebrow="YOUR STUDY MATERIALS"
-      title="File Library"
-      subtitle="Store, organize and access your files from every device."
-      action={
-        <label className="primary-btn upload-label">
-          <Upload size={16}/> Upload files
-          <input
-            type="file"
-            multiple
-            onChange={e => {
-              add(e.target.files)
-              e.target.value = ''
-            }}
-            disabled={busy}
-          />
-        </label>
-      }
-    />
-
-    <section className="panel" style={{ padding: 20, marginBottom: 20 }}>
-      <div className="form-stack">
-        <label>Search your library
-          <input
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search filenames..."
-          />
-        </label>
-
-        <label>Upload destination
-          <input
-            value={newFolder}
-            onChange={e => setNewFolder(e.target.value)}
-            placeholder="e.g. Mathematics"
-          />
-        </label>
+    <PageHeading eyebrow={de ? 'DEINE LERNMATERIALIEN' : 'YOUR STUDY MATERIALS'} title={de ? 'Dateibibliothek' : 'File Library'} subtitle={de ? 'Speichere und sortiere deine Schuldateien nach Fach.' : 'Store and organize your school files by subject.'}
+      action={<label className="primary-btn upload-label"><Upload size={16}/> {de ? 'Dateien hochladen' : 'Upload files'}<input type="file" multiple onChange={e => { void add(e.target.files); e.target.value = '' }} disabled={busy}/></label>} />
+    <section className="panel library-toolbar">
+      <div className="library-toolbar-row">
+        <label>{de ? 'Dateien suchen' : 'Search files'}<input value={search} onChange={e => setSearch(e.target.value)} placeholder={de ? 'Dateiname oder Fach…' : 'Filename or subject…'}/></label>
+        <label>{de ? 'Hochladen in Fach' : 'Upload to subject'}<select value={uploadFolder} onChange={e => setUploadFolder(e.target.value)}>{folders.map(f => <option key={f}>{f}</option>)}</select></label>
+        <label>{de ? 'Eigenen Fachordner' : 'Custom subject folder'}<div className="inline-input"><input value={customFolder} onChange={e => setCustomFolder(e.target.value)} placeholder={de ? 'Neues Fach' : 'New subject'}/><button className="secondary-btn" onClick={() => { if (customFolder.trim()) { setUploadFolder(customFolder.trim()); setCustomFolder('') } }}>{de ? 'Nutzen' : 'Use'}</button></div></label>
       </div>
-
-      <div className="file-actions" style={{ marginTop: 16 }}>
-        {folders.map(f =>
-          <button
-            key={f}
-            className={folder === f ? 'primary-btn' : 'secondary-btn'}
-            onClick={() => setFolder(f)}
-          >
-            {f}
-          </button>
-        )}
+      <div className="subject-folder-grid">
+        <button className={folder === 'All' ? 'subject-folder active' : 'subject-folder'} onClick={() => setFolder('All')}><FileText size={18}/><span>{de ? 'Alle Dateien' : 'All files'}</span><b>{files.length}</b></button>
+        {folders.map(f => <button key={f} className={folder === f ? 'subject-folder active' : 'subject-folder'} onClick={() => setFolder(f)}><GraduationCap size={18}/><span>{f}</span><b>{files.filter(x => x.folder === f).length}</b></button>)}
       </div>
-
-      {message && <p role="status">{message}</p>}
-      {busy && <p>Uploading...</p>}
+      {message && <p className="library-status" role="status">{message}</p>}
+      {busy && <p>{de ? 'Upload läuft…' : 'Uploading…'}</p>}
     </section>
-
     <div className="file-grid">
-      {filtered.map(file =>
-        <div className="file-card" key={file.id}>
-          <div className="file-icon">
-            <FileText size={25}/>
-          </div>
-
-          <b>{file.name}</b>
-          <small>{formatSize(file.size_bytes)} · {file.folder}</small>
-          <small>{new Date(file.created_at).toLocaleDateString()}</small>
-
-          <div className="file-actions">
-            <button className="secondary-btn" onClick={() => open(file)}>
-              Open
-            </button>
-            <button className="icon-btn" onClick={() => rename(file)}>
-              Rename
-            </button>
-            <button className="icon-btn danger" onClick={() => remove(file)}>
-              <Trash2 size={15}/>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {!filtered.length &&
-        <div className="upload-empty">
-          <Upload size={28}/>
-          <b>No files found</b>
-          <span>Upload a file or try another search.</span>
-        </div>
-      }
+      {filtered.map(file => <div className="file-card" key={file.id}>
+        <div className="file-icon"><FileText size={25}/></div><b>{file.name}</b>
+        <small>{size(file.size_bytes)} · {file.folder}</small><small>{new Date(file.created_at).toLocaleDateString(de ? 'de-DE' : 'en-US')}</small>
+        <div className="file-actions"><button className="secondary-btn" onClick={() => void open(file)}>{de ? 'Öffnen' : 'Open'}</button><button className="icon-btn" onClick={() => void rename(file)}>{de ? 'Bearbeiten' : 'Edit'}</button><button className="icon-btn danger" onClick={() => void remove(file)}><Trash2 size={15}/></button></div>
+      </div>)}
+      {!loading && !filtered.length && <div className="upload-empty"><Upload size={28}/><b>{de ? 'Keine Dateien gefunden' : 'No files found'}</b><span>{de ? 'Lade eine Datei hoch oder ändere die Suche.' : 'Upload a file or change your search.'}</span></div>}
+      {loading && <div className="upload-empty">{de ? 'Dateien werden geladen…' : 'Loading files…'}</div>}
     </div>
+  </>
+}
+
+function TimetablePage({ userId, lessons, onLessonsChange, language }: {
+  userId: string
+  lessons: TimetableLesson[]
+  onLessonsChange: (lessons: TimetableLesson[]) => void
+  language: 'en' | 'de'
+}) {
+  const de = language === 'de'
+  const days = de ? ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag'] : ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
+  const [files, setFiles] = useState<LibraryFile[]>([])
+  const [editing, setEditing] = useState<TimetableLesson | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => { listFiles().then(setFiles).catch(e => setError(e.message || 'Could not load files.')) }, [userId])
+  const emptyLesson = (day: number, period: number): TimetableLesson => ({
+    id: uid(), day, period, subject: '', start: '', end: '', room: '', teacher: '', notes: '', kind: 'Lesson', fileIds: []
+  })
+  const save = () => {
+    if (!editing?.subject.trim()) { setError(de ? 'Bitte gib ein Fach ein.' : 'Please enter a subject.'); return }
+    const next = [...lessons.filter(l => l.id !== editing.id), editing].sort((a,b) => a.day-b.day || a.period-b.period)
+    onLessonsChange(next); setEditing(null); setError('')
+  }
+  const remove = () => {
+    if (!editing) return
+    onLessonsChange(lessons.filter(l => l.id !== editing.id)); setEditing(null)
+  }
+  const openFile = async (file: LibraryFile) => {
+    try {
+      const url = await getFileUrl(file.storage_path)
+      const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.click()
+    } catch (e: any) { setError(e.message || 'Could not open file.') }
+  }
+  const kindLabel = (k: TimetableLesson['kind']) => de
+    ? ({Lesson:'Unterricht',Test:'Test', 'Class test':'Klassenarbeit',Exam:'Prüfung',Other:'Sonstiges'}[k])
+    : k
+  return <>
+    <PageHeading eyebrow={de ? 'DEINE SCHULWOCHE' : 'YOUR SCHOOL WEEK'} title={de ? 'Wochenstundenplan' : 'Weekly timetable'} subtitle={de ? 'Trage Stunden ein und verknüpfe Lernmaterialien, Tests und Klassenarbeiten.' : 'Add lessons and link study materials, tests and class assignments.'}
+      action={<button className="primary-btn" onClick={() => setEditing(emptyLesson(1,1))}><Plus size={17}/>{de ? 'Stunde hinzufügen' : 'Add lesson'}</button>} />
+    <section className="panel timetable-panel">
+      <div className="timetable-grid">
+        <div className="timetable-corner">{de ? 'Stunde' : 'Period'}</div>
+        {days.map((d,i)=><div className="timetable-day" key={d}>{d}</div>)}
+        {Array.from({length:8},(_,p)=><Fragment key={p}>
+          <div className="timetable-period">{p+1}</div>
+          {days.map((_,d)=>{
+            const lesson = lessons.find(l => l.day === d+1 && l.period === p+1)
+            return <button key={`${d}-${p}`} className={`timetable-cell ${lesson ? 'has-lesson' : ''}`} onClick={() => setEditing(lesson ? {...lesson, fileIds:[...(lesson.fileIds||[])]} : emptyLesson(d+1,p+1))}>
+              {lesson ? <><b>{lesson.subject}</b><small>{lesson.start}{lesson.end ? `–${lesson.end}` : ''}{lesson.room ? ` · ${lesson.room}` : ''}</small><span className={`lesson-kind ${lesson.kind !== 'Lesson' ? 'special' : ''}`}>{kindLabel(lesson.kind)}</span>{lesson.fileIds?.length > 0 && <small><FileText size={12}/> {lesson.fileIds.length} {de ? 'Dateien' : 'files'}</small>}</> : <Plus size={16}/>}
+            </button>
+          })}
+        </Fragment>)}
+      </div>
+      <p className="timetable-hint">{de ? 'Klicke auf ein Feld, um eine Stunde hinzuzufügen oder zu bearbeiten.' : 'Select a cell to add or edit a lesson.'}</p>
+    </section>
+    {editing && <section className="panel timetable-editor">
+      <div className="panel-head"><div><h3>{de ? 'Stunde bearbeiten' : 'Edit lesson'}</h3><p>{days[editing.day-1]} · {de ? 'Stunde' : 'Period'} {editing.period}</p></div><button className="icon-btn" onClick={() => setEditing(null)}><X/></button></div>
+      <div className="timetable-form">
+        <label>{de ? 'Fach' : 'Subject'}<input value={editing.subject} onChange={e => setEditing({...editing,subject:e.target.value})} placeholder={de ? 'z. B. Mathematik' : 'e.g. Mathematics'}/></label>
+        <label>{de ? 'Art' : 'Type'}<select value={editing.kind} onChange={e => setEditing({...editing,kind:e.target.value as TimetableLesson['kind']})}>{(['Lesson','Test','Class test','Exam','Other'] as const).map(k=><option key={k} value={k}>{kindLabel(k)}</option>)}</select></label>
+        <label>{de ? 'Beginn' : 'Start'}<input type="time" value={editing.start} onChange={e => setEditing({...editing,start:e.target.value})}/></label>
+        <label>{de ? 'Ende' : 'End'}<input type="time" value={editing.end} onChange={e => setEditing({...editing,end:e.target.value})}/></label>
+        <label>{de ? 'Raum' : 'Room'}<input value={editing.room} onChange={e => setEditing({...editing,room:e.target.value})}/></label>
+        <label>{de ? 'Lehrkraft' : 'Teacher'}<input value={editing.teacher} onChange={e => setEditing({...editing,teacher:e.target.value})}/></label>
+        <label className="wide-field">{de ? 'Notizen / Informationen' : 'Notes / information'}<textarea value={editing.notes} onChange={e => setEditing({...editing,notes:e.target.value})} rows={3}/></label>
+      </div>
+      <div className="lesson-files"><b>{de ? 'Dateien aus deiner Bibliothek verknüpfen' : 'Link files from your library'}</b>
+        {!files.length && <p>{de ? 'Noch keine Dateien hochgeladen.' : 'No files uploaded yet.'}</p>}
+        {files.map(file=><label className="lesson-file-option" key={file.id}><input type="checkbox" checked={(editing.fileIds||[]).includes(file.id)} onChange={e=>setEditing({...editing,fileIds:e.target.checked?[...(editing.fileIds||[]),file.id]:(editing.fileIds||[]).filter(id=>id!==file.id)})}/><span>{file.name}</span><small>{file.folder}</small><button type="button" className="text-link" onClick={e=>{e.preventDefault();void openFile(file)}}>{de ? 'Öffnen' : 'Open'}</button></label>)}
+      </div>
+      {error && <p className="library-status" role="alert">{error}</p>}
+      <div className="file-actions"><button className="primary-btn" onClick={save}>{de ? 'Speichern' : 'Save lesson'}</button>{lessons.some(l=>l.id===editing.id)&&<button className="secondary-btn danger" onClick={remove}>{de ? 'Stunde löschen' : 'Delete lesson'}</button>}<button className="secondary-btn" onClick={()=>setEditing(null)}>{de ? 'Abbrechen' : 'Cancel'}</button></div>
+    </section>}
   </>
 }
 
