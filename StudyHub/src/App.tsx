@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  listFiles,
+  uploadFile,
+  getFileUrl,
+  renameFile,
+  deleteFile,
+  type LibraryFile
+} from './lib/fileStorage'
+import {
   Activity, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Mail, LockKeyhole,
   Cloud, CloudOff, FileText, GraduationCap, LayoutDashboard, LogOut, Menu,
   MessageCircle, Moon, Plus, Search, Settings, Sparkles, StickyNote, Sun,
@@ -123,7 +131,7 @@ export default function App() {
         {page === 'Homework' && <Homework data={data} update={update}/>}
         {page === 'Notes' && <Notes data={data} update={update}/>}
         {page === 'Study timer' && <Timer onComplete={minutes => update({ sessions: [...data.sessions, { id: uid(), date: today(), minutes }] })}/>}
-        {page === 'Files' && <FilesPage/>}
+        {page === 'Files' && <FilesPage userId={user.id}/>}
         {page === 'AI assistant' && <Assistant/>}
         {page === 'Statistics' && <Statistics data={data}/>}
         <footer>Made for focused learning <span>·</span> StudyHub</footer>
@@ -206,11 +214,188 @@ function Timer({onComplete}:{onComplete:(m:number)=>void}) {
  return <><PageHeading eyebrow="FOCUS ON ONE THING" title="Study timer" subtitle="Give one task your full attention. Take breaks, then repeat."/><div className="timer-wrap"><div className="timer-card"><div className="timer-label"><span className="live-dot"/> {running?'FOCUS SESSION IN PROGRESS':'READY WHEN YOU ARE'}</div><div className="timer-ring" style={{'--progress':`${pct*100}%`} as React.CSSProperties}><div><strong>{String(Math.floor(remaining/60)).padStart(2,'0')}:{String(remaining%60).padStart(2,'0')}</strong><small>{done?'Session complete':running?'Stay focused':'Minutes of focus'}</small></div></div><div className="timer-presets">{[15,25,45,60].map(m=><button className={minutes===m?'selected':''} key={m} onClick={()=>reset(m)}>{m} min</button>)}</div><div className="timer-controls"><button className="primary-btn" onClick={()=>{setDone(false);setRunning(!running)}}>{running?<Pause size={18}/>:<Play size={18}/>} {running?'Pause':'Start focus'}</button><button className="secondary-btn" onClick={()=>reset()}><RotateCcw size={17}/> Reset</button></div>{done&&<div className="success-message"><CheckCircle2 size={17}/> Great work! Your session was added to statistics.</div>}</div><div className="timer-tip"><Sparkles size={19}/><div><b>A small focus ritual</b><p>Choose one task, silence distractions, and start the timer. You don't need to finish everything — just begin.</p></div></div></div></>
 }
 
-function FilesPage() {
- const [files,setFiles]=useState<{name:string;size:number;type:string;url:string}[]>([])
- const add=(list:FileList|null)=>{if(!list)return;setFiles(old=>[...old,...Array.from(list).map(f=>({name:f.name,size:f.size,type:f.type,url:URL.createObjectURL(f)}))])}
- return <><PageHeading eyebrow="YOUR STUDY MATERIALS" title="Files & documents" subtitle="Open PDFs and keep useful school files close at hand." action={<label className="primary-btn upload-label"><Upload size={16}/> Upload files<input type="file" multiple accept=".pdf,.txt,.md,.doc,.docx,.ppt,.pptx,.png,.jpg" onChange={e=>add(e.target.files)}/></label>}/><div className="notice"><Cloud size={17}/><span>Files in this first version are kept in this browser session. Cloud file storage will be enabled after Supabase Storage setup.</span></div><div className="file-grid">{files.map((f,i)=><div className="file-card" key={i}><div className="file-icon"><FileText size={25}/></div><b>{f.name}</b><small>{(f.size/1024).toFixed(0)} KB · {f.type||'Document'}</small><div className="file-actions"><a href={f.url} target="_blank" rel="noreferrer">Open file</a><button className="icon-btn danger" onClick={()=>setFiles(old=>old.filter((_,j)=>j!==i))}><Trash2 size={15}/></button></div></div>)}{!files.length&&<div className="upload-empty"><Upload size={28}/><b>No files added yet</b><span>Upload PDFs, notes, presentations or images.</span><label className="secondary-btn">Choose files<input type="file" multiple onChange={e=>add(e.target.files)}/></label></div>}</div></>
+
+function FilesPage({ userId }: { userId: string }) {
+  const [files, setFiles] = useState<LibraryFile[]>([])
+  const [search, setSearch] = useState('')
+  const [folder, setFolder] = useState('All')
+  const [newFolder, setNewFolder] = useState('General')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+
+  const refresh = async () => {
+    try {
+      setFiles(await listFiles())
+    } catch (e: any) {
+      setMessage(e.message || 'Could not load files.')
+    }
+  }
+
+  useEffect(() => {
+    refresh()
+  }, [userId])
+
+  const folders = ['All', ...new Set(files.map(f => f.folder))]
+
+  const filtered = files.filter(f =>
+    (folder === 'All' || f.folder === folder) &&
+    f.name.toLowerCase().includes(search.toLowerCase())
+  )
+
+  const add = async (list: FileList | null) => {
+    if (!list?.length) return
+
+    setBusy(true)
+    setMessage('Uploading files...')
+
+    try {
+      for (const file of Array.from(list)) {
+        await uploadFile(userId, file, newFolder)
+      }
+
+      await refresh()
+      setMessage('Files uploaded successfully.')
+    } catch (e: any) {
+      setMessage(e.message || 'Upload failed.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const open = async (file: LibraryFile) => {
+    try {
+      const url = await getFileUrl(file.storage_path)
+      window.open(url, '_blank', 'noopener,noreferrer')
+    } catch (e: any) {
+      setMessage(e.message || 'Could not open file.')
+    }
+  }
+
+  const rename = async (file: LibraryFile) => {
+    const name = window.prompt('New file name:', file.name)
+    if (!name?.trim()) return
+
+    const newFolder = window.prompt('Folder:', file.folder)
+    if (newFolder === null) return
+
+    try {
+      await renameFile(file.id, name.trim(), newFolder.trim() || 'General')
+      await refresh()
+      setMessage('File updated.')
+    } catch (e: any) {
+      setMessage(e.message || 'Could not rename file.')
+    }
+  }
+
+  const remove = async (file: LibraryFile) => {
+    if (!window.confirm(`Delete "${file.name}"?`)) return
+
+    try {
+      await deleteFile(file)
+      await refresh()
+      setMessage('File deleted.')
+    } catch (e: any) {
+      setMessage(e.message || 'Could not delete file.')
+    }
+  }
+
+  const formatSize = (bytes: number) =>
+    bytes < 1024 * 1024
+      ? `${(bytes / 1024).toFixed(0)} KB`
+      : `${(bytes / 1024 / 1024).toFixed(2)} MB`
+
+  return <>
+    <PageHeading
+      eyebrow="YOUR STUDY MATERIALS"
+      title="File Library"
+      subtitle="Store, organize and access your files from every device."
+      action={
+        <label className="primary-btn upload-label">
+          <Upload size={16}/> Upload files
+          <input
+            type="file"
+            multiple
+            onChange={e => {
+              add(e.target.files)
+              e.target.value = ''
+            }}
+            disabled={busy}
+          />
+        </label>
+      }
+    />
+
+    <section className="panel" style={{ padding: 20, marginBottom: 20 }}>
+      <div className="form-stack">
+        <label>Search your library
+          <input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Search filenames..."
+          />
+        </label>
+
+        <label>Upload destination
+          <input
+            value={newFolder}
+            onChange={e => setNewFolder(e.target.value)}
+            placeholder="e.g. Mathematics"
+          />
+        </label>
+      </div>
+
+      <div className="file-actions" style={{ marginTop: 16 }}>
+        {folders.map(f =>
+          <button
+            key={f}
+            className={folder === f ? 'primary-btn' : 'secondary-btn'}
+            onClick={() => setFolder(f)}
+          >
+            {f}
+          </button>
+        )}
+      </div>
+
+      {message && <p role="status">{message}</p>}
+      {busy && <p>Uploading...</p>}
+    </section>
+
+    <div className="file-grid">
+      {filtered.map(file =>
+        <div className="file-card" key={file.id}>
+          <div className="file-icon">
+            <FileText size={25}/>
+          </div>
+
+          <b>{file.name}</b>
+          <small>{formatSize(file.size_bytes)} · {file.folder}</small>
+          <small>{new Date(file.created_at).toLocaleDateString()}</small>
+
+          <div className="file-actions">
+            <button className="secondary-btn" onClick={() => open(file)}>
+              Open
+            </button>
+            <button className="icon-btn" onClick={() => rename(file)}>
+              Rename
+            </button>
+            <button className="icon-btn danger" onClick={() => remove(file)}>
+              <Trash2 size={15}/>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!filtered.length &&
+        <div className="upload-empty">
+          <Upload size={28}/>
+          <b>No files found</b>
+          <span>Upload a file or try another search.</span>
+        </div>
+      }
+    </div>
+  </>
 }
+
 
 function Assistant() {
  const [messages,setMessages]=useState<{role:string;content:string}[]>([{role:'assistant',content:'Hi! I’m your StudyHub study assistant. I can help explain topics, make study plans, or quiz you. Connect a secure AI backend to enable generated answers.'}])
