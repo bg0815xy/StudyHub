@@ -136,3 +136,13 @@ studyhub/
 ├── vite.config.ts
 └── README.md
 ```
+
+
+## Latest timetable and file library updates
+
+- The timetable editor now uses a real form submission, so saving a lesson works through the Save button or Enter.
+- Lessons can use a subject from the suggestions or a custom subject name.
+- Custom subjects are stored in the user's existing `studyhub_data.payload.subjects` field and are shared between the timetable and file library.
+- The file library has a Google Drive-inspired sidebar, subject folders, search, list/grid views, sorting, upload, rename, and delete actions.
+- Select a subject folder in the sidebar before uploading to place new files in that folder.
+- The existing private `studyhub-files` Storage bucket and `studyhub_files` metadata table are still used. No new database table is required for custom subjects.
